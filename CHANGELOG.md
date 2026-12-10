@@ -2,6 +2,11 @@
 
 All notable changes to ollama-dashboard will be documented in this file.
 
+## [Unreleased]
+
+### Changed
+- **New icon:** "Live pulse", a dark navy tile with a glowing cyan pulse line and an orange "live" dot. It shows in the README, in Unraid, as the browser and home-screen icon, and now also in the dashboard's header and on the login page, which showed a letter "O" before
+
 ## [v1.2.2] - 2026-11-02
 
 ### Security
