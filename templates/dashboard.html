@@ -108,16 +108,20 @@ body::after {
 }
 .header-left { display:flex; align-items:center; gap:14px; }
 .logo-mark {
-  width:34px; height:34px; border:2px solid var(--accent-1);
-  border-radius:var(--radius); display:flex; align-items:center; justify-content:center;
-  font-size:18px; font-weight:700; color:var(--accent-1);
-  text-shadow:0 0 12px var(--glow-1);
+  width:34px; height:34px; flex:none; display:block;
+  border-radius:22.5%;
   animation:logoPulse 3s ease-in-out infinite;
 }
 @keyframes logoPulse {
   0%,100%{box-shadow:0 0 8px var(--glow-1)}
   50%{box-shadow:0 0 20px var(--glow-1)}
 }
+.logo-live { transform-box:fill-box; transform-origin:center; animation:logoLive 1.8s ease-in-out infinite; }
+@keyframes logoLive {
+  0%,100%{transform:scale(.8); opacity:.5}
+  50%{transform:scale(1.2); opacity:1}
+}
+@media (prefers-reduced-motion: reduce) { .logo-mark, .logo-live { animation:none; } }
 .header-title {
   font-family:var(--font-display); font-size:20px; letter-spacing:3px; color:var(--text-primary);
 }
@@ -499,7 +503,7 @@ tr.row-warn:hover td { background:rgba(240,160,48,0.10); }
   body { font-size:13px; }
   .header { padding:10px 12px; }
   .header-title { font-size:16px; letter-spacing:2px; }
-  .logo-mark { width:28px; height:28px; font-size:15px; }
+  .logo-mark { width:28px; height:28px; }
   .main { padding:10px 12px; }
 
   /* Stats: 2-column compact */
@@ -575,7 +579,7 @@ tr.row-warn:hover td { background:rgba(240,160,48,0.10); }
 <!-- ════════ HEADER ════════ -->
 <div class="header">
   <div class="header-left">
-    <div class="logo-mark">O</div>
+    <svg class="logo-mark" viewBox="100 100 824 824" aria-hidden="true"><defs><linearGradient id="logoTile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#183A55"/><stop offset="1" stop-color="#07111D"/></linearGradient></defs><rect x="100" y="100" width="824" height="824" rx="185" fill="url(#logoTile)"/><path d="M150 560 H380 L440 410 L520 720 L600 330 L660 560 H880" fill="none" stroke="#4FE3F0" stroke-opacity="0.18" stroke-width="110" stroke-linecap="round" stroke-linejoin="round"/><path d="M150 560 H380 L440 410 L520 720 L600 330 L660 560 H880" fill="none" stroke="#4FE3F0" stroke-width="56" stroke-linecap="round" stroke-linejoin="round"/><circle class="logo-live" cx="770" cy="560" r="74" fill="none" stroke="#FBAA30" stroke-opacity="0.5" stroke-width="16"/><circle cx="770" cy="560" r="44" fill="#FBAA30"/></svg>
     <div class="header-title">OLLAMA <span>//</span> CONTROL CENTER</div>
   </div>
   <div class="header-right">
