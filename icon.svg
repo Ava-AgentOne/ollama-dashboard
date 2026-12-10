@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="100 100 824 824" width="1024" height="1024">
+  <!-- Ollama Dashboard icon: "Live pulse". Source for icon.png and static/*.png. -->
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#183A55"/>
+      <stop offset="1" stop-color="#07111D"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.22"/>
+      <stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="clip"><rect x="100" y="100" width="824" height="824" rx="185"/></clipPath>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#tile)"/>
+  <g clip-path="url(#clip)">
+    <path d="M100 320 H924 M100 480 H924 M100 640 H924 M100 800 H924 M300 100 V924 M512 100 V924 M724 100 V924" fill="none" stroke="#FFFFFF" stroke-opacity="0.07" stroke-width="6"/>
+    <path d="M150 560 H380 L440 410 L520 720 L600 330 L660 560 H880" fill="none" stroke="#4FE3F0" stroke-opacity="0.18" stroke-width="100" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M150 560 H380 L440 410 L520 720 L600 330 L660 560 H880" fill="none" stroke="#4FE3F0" stroke-width="42" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="770" cy="560" r="70" fill="none" stroke="#FBAA30" stroke-opacity="0.45" stroke-width="12"/>
+    <circle cx="770" cy="560" r="36" fill="#FBAA30"/>
+    <rect x="102" y="102" width="820" height="820" rx="183" fill="none" stroke="url(#rim)" stroke-width="4"/>
+  </g>
+</svg>
