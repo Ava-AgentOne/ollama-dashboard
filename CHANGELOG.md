@@ -7,6 +7,13 @@ All notable changes to ollama-dashboard will be documented in this file.
 ### Changed
 - **New icon:** "Live pulse", a dark navy tile with a glowing cyan pulse line and an orange "live" dot. It shows in the README, in Unraid, as the browser and home-screen icon, and now also in the dashboard's header and on the login page, which showed a letter "O" before
 
+### Added
+- The request popup shows the system prompt separately from the user prompt. `prompts.jsonl` records and `/api/prompt/<id>` have a new `system_text` field; requests logged before this keep the combined text
+
+### Fixed
+- **System prompts missing from prompt logging and guardrails checks** — the `system` field of `/api/generate` and Anthropic `/v1/messages` requests was not logged and was left out of the text guardrails evaluates
+- Messages made of content blocks are logged as readable text instead of a raw Python list, with images replaced by a placeholder
+
 ## [v1.2.2] - 2026-11-02
 
 ### Security

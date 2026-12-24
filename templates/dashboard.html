@@ -1240,7 +1240,8 @@ async function showPopup(idx) {
 
   // Show loading placeholder if prompt data exists
   if (r.has_prompt && r.id) {
-    html += `<div class="popup-text-label">Input</div><div class="popup-text-block" id="popupInput" style="color:var(--text-muted)">Loading…</div>`;
+    html += `<div id="popupSystemWrap" style="display:none;grid-column:1/-1"><div class="popup-text-label">System prompt</div><div class="popup-text-block" id="popupSystem"></div></div>`;
+    html += `<div class="popup-text-label">User prompt</div><div class="popup-text-block" id="popupInput" style="color:var(--text-muted)">Loading…</div>`;
     html += `<div class="popup-text-label">Output</div><div class="popup-text-block" id="popupOutput" style="color:var(--text-muted)">Loading…</div>`;
   }
 
@@ -1252,6 +1253,8 @@ async function showPopup(idx) {
     try {
       const resp = await fetch(`${API}/api/prompt/${r.id}`);
       const data = await resp.json();
+      const systemEl = document.getElementById('popupSystem');
+      if (systemEl && data.system_text) { systemEl.textContent = data.system_text; document.getElementById('popupSystemWrap').style.display = ''; }
       const inputEl = document.getElementById('popupInput');
       const outputEl = document.getElementById('popupOutput');
       if (inputEl) { inputEl.style.color = ''; inputEl.innerHTML = data.input_text ? esc(data.input_text) : '<span style="color:var(--text-muted)">—</span>'; }
