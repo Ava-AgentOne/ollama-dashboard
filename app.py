@@ -176,6 +176,7 @@ def _append_prompt(prompt_entry):
 def log_request(entry):
     """Thread-safe append to request history"""
     # Extract prompt data before saving to history
+    system_text = entry.pop('system_text', '')
     input_text = entry.pop('input_text', '')
     output_text = entry.pop('output_text', '')
 
@@ -185,11 +186,12 @@ def log_request(entry):
         save_history(history)
 
     # Append prompt data to separate JSONL file (outside lock, append-only)
-    if input_text or output_text:
+    if system_text or input_text or output_text:
         _append_prompt({
             "id": entry.get("id", ""),
             "time": entry.get("time", ""),
             "model": entry.get("model", ""),
+            "system_text": system_text,
             "input_text": input_text,
             "output_text": output_text,
         })
@@ -388,25 +390,62 @@ def parse_token_stats(data, path):
 #  Forwards all requests to Ollama, captures token stats
 # ══════════════════════════════════════════════════════════════════
 
-def _extract_input_text(body_json, path):
-    """Extract human-readable input text from a request body."""
-    if not isinstance(body_json, dict):
+def _content_text(content):
+    """Flatten message content (a string or a list of typed blocks) to readable text."""
+    if content is None:
         return ''
-    # Ollama /api/chat
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        return '\n'.join(t for t in (_content_text(c) for c in content) if t)
+    if isinstance(content, dict):
+        kind = content.get('type')
+        if isinstance(content.get('text'), str):
+            return content['text']
+        if kind in ('image', 'image_url', 'input_audio'):
+            return f"[{kind}]"
+        if kind == 'tool_result':
+            return f"[tool_result] {_content_text(content.get('content'))}"
+        return json.dumps(content, ensure_ascii=False)
+    return str(content)
+
+
+def _request_messages(body_json):
+    """Return the request's prompt as a list of (role, text), system prompt excluded
+    unless the client sent it as a message."""
+    if not isinstance(body_json, dict):
+        return []
+    # Chat endpoints: /api/chat, /v1/chat/completions, /v1/messages
     msgs = body_json.get('messages')
     if isinstance(msgs, list):
-        parts = []
-        for m in msgs:
-            role = m.get('role', '')
-            content = m.get('content', '')
-            if content:
-                parts.append(f"[{role}] {content}")
-        return '\n'.join(parts)
-    # Ollama /api/generate
-    prompt = body_json.get('prompt')
-    if prompt:
-        return prompt
-    return ''
+        pairs = [(str(m.get('role', '')), _content_text(m.get('content')))
+                 for m in msgs if isinstance(m, dict)]
+        return [(role, text) for role, text in pairs if text]
+    # Completion endpoints: /api/generate, /v1/completions
+    text = _content_text(body_json.get('prompt'))
+    return [('user', text)] if text else []
+
+
+def _top_level_system(body_json):
+    """System prompt sent as its own field (/api/generate and Anthropic /v1/messages)."""
+    return _content_text(body_json.get('system')) if isinstance(body_json, dict) else ''
+
+
+def _format_messages(messages):
+    """Join messages, labelling each with its role unless there is just one user message."""
+    if len(messages) == 1 and messages[0][0] == 'user':
+        return messages[0][1]
+    return '\n'.join(f"[{role}] {text}" for role, text in messages)
+
+
+def _extract_prompts(body_json):
+    """Split a request body into (system_text, input_text) for prompt logging."""
+    # OpenAI's newer models call the system role "developer"
+    system_roles = ('system', 'developer')
+    messages = _request_messages(body_json)
+    system = [_top_level_system(body_json)] + [t for r, t in messages if r in system_roles]
+    rest = [(r, t) for r, t in messages if r not in system_roles]
+    return '\n\n'.join(t for t in system if t), _format_messages(rest)
 
 
 def _extract_output_text_streaming(accumulated_bytes, path):
@@ -524,7 +563,12 @@ def _guardrails_endpoint():
 
 def _extract_guardrails_text(method, req_path, body_json, body_bytes):
     """Get a compact text snapshot of the incoming request for safety classification."""
-    text = _extract_input_text(body_json, req_path)
+    messages = _request_messages(body_json)
+    system = _top_level_system(body_json)
+    if system:
+        # Last, so a long system prompt can't push the user's text past the size limit
+        messages.append(('system', system))
+    text = _format_messages(messages)
     if text:
         return text[:NEMO_GUARDRAILS_MAX_BODY]
     if body_bytes:
@@ -724,7 +768,7 @@ def proxy_forward(target_url, path):
 
     def build_proxy_entry(status_code, model_name='—', tokens=0, prompt_tokens=0,
                           tokens_per_sec=0, prompt_tok_per_sec=0, done_reason='',
-                          input_text='', output_text=''):
+                          system_text='', input_text='', output_text=''):
         elapsed_ms = (time.time() - start_ts) * 1000
         now = datetime.now()
         entry_id = secrets.token_hex(8)
@@ -749,6 +793,7 @@ def proxy_forward(target_url, path):
         }
         if log_prompts:
             entry["has_prompt"] = True
+            entry["system_text"] = system_text
             entry["input_text"] = input_text
             entry["output_text"] = output_text
         return entry
@@ -767,11 +812,13 @@ def proxy_forward(target_url, path):
         if not allowed:
             # Like any other request, the prompt is kept only when prompt
             # logging is on. The block and its reason are always recorded.
+            rejected_system = ''
             rejected_input = ''
             if log_prompts:
-                rejected_input = _extract_input_text(body_json, path)
-                if not rejected_input and body:
+                rejected_system, rejected_input = _extract_prompts(body_json)
+                if not rejected_system and not rejected_input and body:
                     rejected_input = body.decode('utf-8', errors='replace')
+                rejected_system = _sanitize_text_for_guardrails(rejected_system)[:NEMO_GUARDRAILS_MAX_BODY]
                 rejected_input = _sanitize_text_for_guardrails(rejected_input)[:NEMO_GUARDRAILS_MAX_BODY]
 
             model_name = body_json.get('model', '—') if isinstance(body_json, dict) else '—'
@@ -779,6 +826,7 @@ def proxy_forward(target_url, path):
                 status_code=403,
                 model_name=model_name,
                 done_reason=f"GuardrailsBlocked: {guardrails_reason}",
+                system_text=rejected_system,
                 input_text=rejected_input
             )
             log_request(blocked_entry)
@@ -853,10 +901,11 @@ def proxy_forward(target_url, path):
                 if prompt_tok_per_sec <= 0 and prompt_tokens > 0:
                     prompt_tok_per_sec = round(prompt_tokens / elapsed_s, 2)
 
+                system_text = ''
                 input_text = ''
                 output_text = ''
                 if log_prompts:
-                    input_text = _extract_input_text(body_json, path)
+                    system_text, input_text = _extract_prompts(body_json)
                     output_text = _extract_output_text_streaming(accumulated, path)
 
                 entry = build_proxy_entry(
@@ -867,6 +916,7 @@ def proxy_forward(target_url, path):
                     tokens_per_sec=tok_per_sec,
                     prompt_tok_per_sec=prompt_tok_per_sec,
                     done_reason=done_reason,
+                    system_text=system_text,
                     input_text=input_text,
                     output_text=output_text
                 )
@@ -904,10 +954,11 @@ def proxy_forward(target_url, path):
             if prompt_tok_per_sec <= 0 and prompt_tokens > 0:
                 prompt_tok_per_sec = round(prompt_tokens / elapsed_s, 2)
 
+            system_text = ''
             input_text = ''
             output_text = ''
             if log_prompts:
-                input_text = _extract_input_text(body_json, path)
+                system_text, input_text = _extract_prompts(body_json)
                 try:
                     rd = json.loads(resp_data)
                     # Ollama native
@@ -940,6 +991,7 @@ def proxy_forward(target_url, path):
                 tokens_per_sec=tok_per_sec,
                 prompt_tok_per_sec=prompt_tok_per_sec,
                 done_reason=done_reason,
+                system_text=system_text,
                 input_text=input_text,
                 output_text=output_text
             )
@@ -1296,7 +1348,7 @@ def api_prompt(entry_id):
     """Look up prompt data by entry ID from the JSONL file."""
     try:
         if not os.path.exists(PROMPTS_FILE):
-            return jsonify({"input_text": "", "output_text": ""})
+            return jsonify({"system_text": "", "input_text": "", "output_text": ""})
         with open(PROMPTS_FILE, 'r') as f:
             for line in f:
                 line = line.strip()
@@ -1306,6 +1358,7 @@ def api_prompt(entry_id):
                     record = json.loads(line)
                     if record.get('id') == entry_id:
                         return jsonify({
+                            "system_text": record.get("system_text", ""),
                             "input_text": record.get("input_text", ""),
                             "output_text": record.get("output_text", ""),
                         })
@@ -1313,7 +1366,7 @@ def api_prompt(entry_id):
                     continue
     except Exception as e:
         print(f"[PROMPTS] Read error: {e}")
-    return jsonify({"input_text": "", "output_text": ""})
+    return jsonify({"system_text": "", "input_text": "", "output_text": ""})
 
 @app.route('/api/history/stats')
 @login_required

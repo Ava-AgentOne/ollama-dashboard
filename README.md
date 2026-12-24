@@ -233,7 +233,7 @@ Enable **prompt logging** to store the full input and output text of every proxi
 
 ### Setup
 
-Toggle **"Log prompts & responses"** in **Settings → Logging** within the dashboard. When enabled, prompt data is stored in a separate `prompts.jsonl` file (append-only) and can be viewed by clicking any request row in the history table.
+Toggle **"Log prompts & responses"** in **Settings → Logging** within the dashboard. When enabled, prompt data is stored in a separate `prompts.jsonl` file (append-only) and can be viewed by clicking any request row in the history table. The system prompt is shown separately from the user prompt.
 
 > ⚠️ **Privacy Note**: When enabled, full prompt text is stored **unencrypted** on disk. If your dashboard data volume is shared or accessible to others, be mindful of sensitive content in prompts.
 
@@ -320,7 +320,7 @@ Keep the proxy reachable by the dashboard only: don't publish its port or put it
 | `/api/benchmark` | POST | Run a benchmark against a model |
 | `/api/history/stats` | GET | History statistics (counts, token totals, error/rejected counts) |
 | `/api/history/export` | GET | Download history as JSON file |
-| `/api/prompt/<entry_id>` | GET | Retrieve prompt input/output text for a specific request |
+| `/api/prompt/<entry_id>` | GET | Retrieve the system prompt, input and output text for a specific request |
 | `/api/trim` | POST | Trim old history entries |
 | `/api/clear` | POST | Clear all history (including prompt logs) |
 | `/api/updates` | GET | Check for package and image updates |
